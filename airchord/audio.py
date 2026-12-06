@@ -38,8 +38,10 @@ class SawBank:
         self.target = self.freq.copy()
         self.glide = np.exp(-1.0 / (sr * glide_ms / 1000.0))
 
-    def set_notes(self, midi):
+    def set_notes(self, midi, jump=False):
         self.target = midi_hz(midi)
+        if jump:
+            self.freq = self.target.copy()
 
     def render(self, n):
         k = np.arange(1, n + 1)[:, None]
@@ -115,7 +117,7 @@ class AudioEngine:
         if chord in CHORDS:
             notes = np.repeat(CHORDS[chord], len(DETUNE_CENTS)) + \
                 np.tile(DETUNE_CENTS, len(CHORDS[chord])) / 100.0
-            self.saw.set_notes(notes)
+            self.saw.set_notes(notes, jump=self.env.level == 0.0)  # no glide in from silence
         y = self.saw.render(n) @ self.amp
         y, self.pad_z = sosfilt(self.pad_sos, y, zi=self.pad_z)
         ph = self.lfo_phase + 2 * np.pi * 0.2 * np.arange(1, n + 1) / self.sr

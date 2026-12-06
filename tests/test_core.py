@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from airchord.audio import AudioEngine, CHORDS, SawBank, SR
+from airchord.audio import BLOCK, AudioEngine, CHORDS, SawBank, SR
 from airchord.landmarks import N_FEATURES, count_fingers, features, normalize
 from airchord.smoothing import ChordSmoother
 
@@ -82,6 +82,14 @@ def test_engine_modes_are_bounded_and_stop_on_silence(mode):
     assert np.sqrt(np.mean(out[: SR // 2] ** 2)) > 0.01
     if mode == "synth":
         assert np.sqrt(np.mean(out[-SR // 4:] ** 2)) < 1e-3
+
+
+def test_pad_starts_in_tune_from_silence():
+    eng = AudioEngine(mode="synth")
+    eng.render_offline(np.zeros(SR // 10), lambda t: 0)
+    eng.set_chord(1)
+    eng.process(np.zeros(BLOCK))
+    np.testing.assert_allclose(eng.saw.freq, eng.saw.target)
 
 
 def test_pad_is_warm():
