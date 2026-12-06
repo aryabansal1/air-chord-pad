@@ -63,7 +63,7 @@ def normalize(pts, w=1.0, h=1.0):
     # Rotate in the image plane so the wrist -> middle knuckle axis points straight up (-y).
     ang = np.arctan2(P[9, 0], -P[9, 1])
     c, s = np.cos(ang), np.sin(ang)
-    R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    R = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])  # rotate by -ang: middle MCP straight up
     P = P @ R.T
     # Mirror so the index knuckle is always on the -x side of the pinky knuckle.
     if P[5, 0] > P[17, 0]:

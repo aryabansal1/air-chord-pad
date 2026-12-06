@@ -40,6 +40,12 @@ def test_features_shape_and_invariance():
     M = P.copy()
     M[:, 0] = 1 - M[:, 0]  # the other hand (mirror image) looks the same after normalization
     assert np.allclose(normalize(M, 640, 480), normalize(P, 640, 480), atol=1e-6)
+    for deg in (30, 45, -60):  # in-plane tilt is removed (rotate in pixel space, square image)
+        t = np.radians(deg)
+        T = P.copy()
+        xy = P[:, :2] - P[0, :2]
+        T[:, :2] = xy @ np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]]) + P[0, :2]
+        assert np.allclose(normalize(T, 500, 500), normalize(P, 500, 500), atol=1e-6)
 
 
 def test_smoother_rejects_single_frame_glitch_and_follows_held_change():
