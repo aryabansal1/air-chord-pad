@@ -7,6 +7,7 @@ Keys: 1 synth only | 2 chord under voice | 3 vocoder | c classifier MLP/rule | s
 import argparse
 import csv
 import subprocess
+import threading
 import time
 import wave
 from pathlib import Path
@@ -46,7 +47,7 @@ class Recorder:
         self.video.write(img)
         self.n += 1
 
-    def close(self):
+    def close(self, background=False):
         self.video.release()
         real_fps = self.n / max(time.perf_counter() - self.t0, 1e-6)
         v = str(self.base) + "_video.mp4"
@@ -62,12 +63,20 @@ class Recorder:
                 w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
             cmd += ["-i", wav, "-c:a", "aac", "-shortest"]
         final = str(self.base) + ".mp4"
-        try:
-            subprocess.run(cmd + ["-c:v", "libx264", "-pix_fmt", "yuv420p", final], check=True)
-            return final
-        except (OSError, subprocess.CalledProcessError):
-            extra = f" + {wav}" if wav else ""
-            return f"{v}{extra} (install ffmpeg to retime/merge)"
+        fallback = f"{v}{f' + {wav}' if wav else ''} (install ffmpeg to retime/merge)"
+
+        def encode():
+            try:
+                subprocess.run(cmd + ["-c:v", "libx264", "-pix_fmt", "yuv420p", final], check=True)
+                return final
+            except (OSError, subprocess.CalledProcessError):
+                return fallback
+
+        if not background:
+            return encode()
+        # Encoding a long clip takes seconds; keep the camera loop responsive.
+        threading.Thread(target=lambda: print("Saved", encode())).start()
+        return f"{final} (encoding in background)"
 
 
 def draw(img, pts, raw, conf, chord, info):
@@ -198,7 +207,7 @@ def main(argv=None):
                     rec = Recorder(engine, fps, (view.shape[1], view.shape[0]))
                     print("Recording...")
                 else:
-                    print("Saved", rec.close())
+                    print("Saving", rec.close(background=True))
                     rec = None
         if a.max_frames and n >= a.max_frames:
             break
