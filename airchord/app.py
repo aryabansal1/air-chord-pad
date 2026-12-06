@@ -40,12 +40,15 @@ class Recorder:
         if engine is not None:
             engine.recording = []
         self.t0 = time.perf_counter()
+        self.n = 0
 
     def frame(self, img):
         self.video.write(img)
+        self.n += 1
 
     def close(self):
         self.video.release()
+        real_fps = self.n / max(time.perf_counter() - self.t0, 1e-6)
         v = str(self.base) + "_video.mp4"
         if self.engine is None or not self.engine.recording:
             return v
@@ -57,7 +60,9 @@ class Recorder:
             w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
         final = str(self.base) + ".mp4"
         try:
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", v, "-i", wav, "-c:v",
+            # Frames were written at the processing rate, not the camera's nominal fps.
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-r", f"{real_fps:.3f}", "-i", v,
+                            "-i", wav, "-c:v",
                             "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", final],
                            check=True)
             return final
