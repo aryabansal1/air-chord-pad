@@ -37,7 +37,8 @@ class Recorder:
         self.video = cv2.VideoWriter(str(self.base) + "_video.mp4",
                                      cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
         self.engine = engine
-        engine.recording = [] if engine is not None else None
+        if engine is not None:
+            engine.recording = []
         self.t0 = time.perf_counter()
 
     def frame(self, img):
