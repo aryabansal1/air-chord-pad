@@ -1,4 +1,4 @@
-"""Audio engine: chord synth, chord mixed under the voice (baseline), and a channel vocoder.
+"""Audio engine: a calm chord pad, alone or mixed under the live mic.
 
 `AudioEngine.process(mic_block)` is pure NumPy, so it runs offline (tests, rendering WAVs)
 and inside the sounddevice callback for live use.
@@ -7,7 +7,7 @@ import threading
 import time
 
 import numpy as np
-from scipy.signal import butter, lfilter, lfilter_zi, sosfilt, sosfilt_zi
+from scipy.signal import butter, sosfilt, sosfilt_zi
 
 SR = 48000
 BLOCK = 256
@@ -20,7 +20,8 @@ CHORDS = {
     4: [43, 59, 62, 67],  # G
     5: [45, 60, 64, 69],  # Am
 }
-MODES = ("synth", "mix", "vocoder")
+MODES = ("synth", "mix")
+DETUNE_CENTS = (-7.0, 0.0, 7.0)  # three slightly detuned saws per note give the pad its width
 
 
 def midi_hz(m):
@@ -78,44 +79,19 @@ class Envelope:
         return ramp
 
 
-class Vocoder:
-    """Channel vocoder: the mic (modulator) band envelopes shape the chord (carrier) bands."""
-
-    def __init__(self, sr=SR, n_bands=16, fmin=120.0, fmax=7000.0, env_ms=8.0):
-        edges = np.geomspace(fmin, fmax, n_bands + 1)
-        self.sos = [butter(2, [lo, hi], btype="bandpass", fs=sr, output="sos")
-                    for lo, hi in zip(edges[:-1], edges[1:])]
-        # Modulator and carrier go through each band filter together as a 2-row array.
-        self.z = [np.zeros((s.shape[0], 2, 2)) for s in self.sos]
-        a = np.exp(-1.0 / (sr * env_ms / 1000.0))
-        self.env_b, self.env_a = np.array([1 - a]), np.array([1.0, -a])
-        self.ze = [lfilter_zi(self.env_b, self.env_a) * 0 for _ in self.sos]
-        # Higher bands get a little more gain: speech energy falls off with frequency.
-        self.tilt = np.geomspace(1.0, 4.0, n_bands)
-
-    def process(self, mod, car):
-        out = np.zeros_like(car)
-        x = np.stack([mod, car])
-        for i, s in enumerate(self.sos):
-            (mb, cb), self.z[i] = sosfilt(s, x, axis=-1, zi=self.z[i])
-            env, self.ze[i] = lfilter(self.env_b, self.env_a, np.abs(mb), zi=self.ze[i])
-            out += cb * env * self.tilt[i]
-        return out * 6.0
-
-
 class AudioEngine:
-    def __init__(self, sr=SR, block=BLOCK, mode="vocoder", synth_gain=0.12, voice_gain=0.8,
-                 dry_in_vocoder=0.15, noise_gain=0.04):
+    def __init__(self, sr=SR, block=BLOCK, mode="synth", synth_gain=0.35, voice_gain=0.8,
+                 cutoff_hz=1200.0, attack_ms=250.0, release_ms=900.0, glide_ms=80.0):
         self.sr, self.block, self.mode = sr, block, mode
         self.synth_gain, self.voice_gain = synth_gain, voice_gain
-        self.dry_in_vocoder, self.noise_gain = dry_in_vocoder, noise_gain
-        self.saw = SawBank(4, sr)
-        self.env = Envelope(sr)
-        self.voc = Vocoder(sr)
-        self.rng = np.random.default_rng(1)
-        lp = min(5000.0, 0.45 * sr)
-        self.pad_sos = butter(2, lp, fs=sr, output="sos")
+        n_notes = len(next(iter(CHORDS.values())))
+        self.saw = SawBank(n_notes * len(DETUNE_CENTS), sr, glide_ms=glide_ms)
+        self.env = Envelope(sr, attack_ms=attack_ms, release_ms=release_ms)
+        # Bass a little louder than the triad; each detuned copy shares its note's level.
+        self.amp = np.repeat([0.9, 0.6, 0.6, 0.6], len(DETUNE_CENTS)) / len(DETUNE_CENTS)
+        self.pad_sos = butter(4, cutoff_hz, fs=sr, output="sos")  # warm: no bright saw edge
         self.pad_z = sosfilt_zi(self.pad_sos) * 0
+        self.lfo_phase = 0.0  # slow 0.2 Hz swell so held chords breathe
         self._chord = 0
         self._chord_time = None       # perf_counter when the current chord was requested
         self._lock = threading.Lock()
@@ -135,12 +111,16 @@ class AudioEngine:
         self.mode = mode
 
     # ---- signal path ----
-    def _carrier(self, n, chord):
+    def _pad(self, n, chord):
         if chord in CHORDS:
-            self.saw.set_notes(CHORDS[chord])
-        y = self.saw.render(n)
-        amp = np.array([0.9, 0.6, 0.6, 0.6])
-        return (y * amp).sum(axis=1) * self.env.render(n, chord in CHORDS)
+            notes = np.repeat(CHORDS[chord], len(DETUNE_CENTS)) + \
+                np.tile(DETUNE_CENTS, len(CHORDS[chord])) / 100.0
+            self.saw.set_notes(notes)
+        y = self.saw.render(n) @ self.amp
+        y, self.pad_z = sosfilt(self.pad_sos, y, zi=self.pad_z)
+        ph = self.lfo_phase + 2 * np.pi * 0.2 * np.arange(1, n + 1) / self.sr
+        self.lfo_phase = float(ph[-1] % (2 * np.pi))
+        return y * (1.0 + 0.1 * np.sin(ph)) * self.env.render(n, chord in CHORDS)
 
     def process(self, mic):
         t0 = time.perf_counter()
@@ -149,15 +129,9 @@ class AudioEngine:
         with self._lock:
             chord, asked = self._chord, self._chord_time
             self._chord_time = None
-        car = self._carrier(n, chord)
-        if self.mode == "vocoder":
-            car_n = car + self.noise_gain * self.rng.standard_normal(n) * self.env.level
-            out = self.voc.process(mic, car_n) + self.dry_in_vocoder * mic
-        else:
-            pad, self.pad_z = sosfilt(self.pad_sos, car, zi=self.pad_z)
-            out = self.synth_gain * pad
-            if self.mode == "mix":
-                out = out + self.voice_gain * mic
+        out = self.synth_gain * self._pad(n, chord)
+        if self.mode == "mix":
+            out = out + self.voice_gain * mic
         out = np.tanh(out)  # soft clip
         if asked is not None:
             self.change_latency_ms.append((time.perf_counter() - asked) * 1000)

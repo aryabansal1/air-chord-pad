@@ -1,15 +1,14 @@
 {
   "machine": "Linux x86_64 x86_64",
-  "track_ms_median": 10.97733500000686,
-  "track_ms_p95": 24.23498219995963,
-  "classify_ms_median": 0.4074094999850786,
+  "track_ms_median": 12.045871000282204,
+  "track_ms_p95": 25.23133575018619,
+  "classify_ms_median": 0.4853084997193946,
   "audio_block_ms": 5.333333333333333,
   "audio_cpu_ms": {
-    "synth": 0.15111599986994406,
-    "mix": 0.15329399980146263,
-    "vocoder": 1.2040020001222729
+    "synth": 0.2244355000584619,
+    "mix": 0.2259619996038964
   },
   "camera_frame_ms": 33.333333333333336,
   "smoothing_delay_ms": 66.66666666666667,
-  "chord_path_ms": 122.0514111666586
+  "chord_path_ms": 123.19784616666826
 }

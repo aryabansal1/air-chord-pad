@@ -1,7 +1,7 @@
 """Live Air Chord Pad: webcam -> MediaPipe -> classifier -> smoothing -> chord -> audio.
 
 Run:  python -m airchord.app            (wear headphones: the mic hears the speakers otherwise)
-Keys: 1 synth only | 2 chord under voice | 3 vocoder | c classifier MLP/rule | s smoothing on/off
+Keys: 1 pad only | 2 pad under voice | c classifier MLP/rule | s smoothing on/off
       r start/stop recording (video + audio to recordings/) | q or Esc quit
 """
 import argparse
@@ -109,7 +109,7 @@ def draw(img, pts, raw, conf, chord, info):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--camera", default="0", help="camera index or a video file path")
-    ap.add_argument("--mode", default="vocoder", choices=MODES)
+    ap.add_argument("--mode", default="synth", choices=MODES)
     ap.add_argument("--classifier", default="mlp", choices=["mlp", "rule"])
     ap.add_argument("--window", type=int, default=5, help="smoothing window in frames")
     ap.add_argument("--need", type=int, default=3, help="votes needed to change chord")
@@ -200,7 +200,7 @@ def main(argv=None):
             key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), 27):
                 break
-            if key in (ord("1"), ord("2"), ord("3")) and engine is not None:
+            if key in (ord("1"), ord("2")) and engine is not None:
                 engine.set_mode(MODES[key - ord("1")])
             elif key == ord("c"):
                 use_mlp = not use_mlp

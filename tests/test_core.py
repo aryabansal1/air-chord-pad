@@ -72,26 +72,24 @@ def test_saw_pitch():
     assert abs(wraps - 440) <= 1
 
 
-@pytest.mark.parametrize("mode", ["synth", "mix", "vocoder"])
+@pytest.mark.parametrize("mode", ["synth", "mix"])
 def test_engine_modes_are_bounded_and_stop_on_silence(mode):
     rng = np.random.default_rng(0)
     eng = AudioEngine(mode=mode)
-    mic = 0.3 * rng.standard_normal(SR)
-    out = eng.render_offline(mic, lambda t: 1 if t < 0.5 else 0)
+    mic = 0.3 * rng.standard_normal(2 * SR)
+    out = eng.render_offline(mic, lambda t: 1 if t < 0.5 else 0)  # pad release is 0.9 s
     assert np.all(np.abs(out) <= 1.0)
     assert np.sqrt(np.mean(out[: SR // 2] ** 2)) > 0.01
     if mode == "synth":
         assert np.sqrt(np.mean(out[-SR // 4:] ** 2)) < 1e-3
 
 
-def test_vocoder_follows_voice():
-    eng = AudioEngine(mode="vocoder", dry_in_vocoder=0.0)
-    mic = np.zeros(SR)
-    mic[: SR // 2] = 0.3 * np.random.default_rng(0).standard_normal(SR // 2)
-    out = eng.render_offline(mic, lambda t: 2)
-    loud = np.sqrt(np.mean(out[SR // 8: SR // 2] ** 2))
-    quiet = np.sqrt(np.mean(out[-SR // 4:] ** 2))
-    assert loud > 20 * quiet
+def test_pad_is_warm():
+    eng = AudioEngine(mode="synth")
+    out = eng.render_offline(np.zeros(SR), lambda t: 1)[SR // 2:]
+    spec = np.abs(np.fft.rfft(out)) ** 2
+    f = np.fft.rfftfreq(len(out), 1 / SR)
+    assert spec[f > 3000].sum() < 0.01 * spec.sum()
 
 
 def test_chord_change_reaches_next_block():

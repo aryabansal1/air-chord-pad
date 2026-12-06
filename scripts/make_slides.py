@@ -135,7 +135,7 @@ def main():
                 "We normalize them so position, size and in-plane rotation don't matter, and add "
                 "finger bend angles and fingertip distances: 78 numbers. A small neural network "
                 "trained on HaGRID picks the class, a 3-of-5 vote stops flicker, and the audio engine "
-                "plays the chord. In vocoder mode the microphone shapes the chord.")
+                "plays the chord as a soft pad.")
     d.image(s, R / "pipeline.png", 0.4, 1.6, w=12.5)
     d.bullets(s, ["Features (78): wrist-centred, scale- and rotation-normalized landmarks + 5 bend angles + 10 fingertip distances",
                   "Everything runs on a laptop CPU in Python: OpenCV, MediaPipe, NumPy/SciPy, sounddevice"],
@@ -192,15 +192,16 @@ def main():
         d.table(s, trows, 7.6, 1.4, 5.3, size=14, highlight=hi)
 
     # 7 audio
-    s = d.slide("Audio: synth, mic + chord, and a 16-band vocoder",
-                "ARYA (35 s): Three modes. The baseline mixes a synth chord under the mic. The "
-                "vocoder splits the voice into 16 frequency bands and uses each band's loudness to "
-                "shape a sawtooth chord, so the chord takes on your words and rhythm. You can see the "
-                "voice's rhythm imposed on the chord's harmonics at the bottom.")
-    d.image(s, R / "audio_modes.png", 0.3, 1.2, h=6.1)
-    d.bullets(s, ["synth: 4-voice saw pad, 10 ms attack",
-                  "mix (baseline): mic + pad",
-                  "vocoder: 16 bands, 120 Hz–7 kHz, 8 ms envelopes",
+    s = d.slide("Audio: a calm chord pad",
+                "ARYA (35 s): The chord is a soft synth pad: each note is three slightly detuned "
+                "sawtooth waves, low-passed at 1.2 kHz so it sounds warm rather than buzzy, with a "
+                "slow fade in and out. Chord changes glide over 80 ms. The baseline mode mixes the "
+                "pad under the mic so you can sing over it.")
+    d.image(s, R / "audio_modes.png", 0.3, 1.3, w=8.7)
+    d.bullets(s, ["pad: 4 notes × 3 detuned saws (±7 cents)",
+                  "4-pole low-pass at 1.2 kHz, slow 0.2 Hz swell",
+                  "250 ms fade-in, 0.9 s fade-out, 80 ms glide between chords",
+                  "mix: mic + pad",
                   "48 kHz, 256-sample blocks (5.3 ms)"], x=9.2, y=1.6, w=4.0, size=17)
 
     # 8 latency
@@ -225,7 +226,7 @@ def main():
 
     # 9 demo
     s = d.slide("Demo", "BOTH: play the video (or go live). Arya performs, Meha narrates the chord names "
-                "and what to listen for: smoothing on/off, then vocoder.")
+                "and what to listen for: smoothing on/off, then singing over the pad.")
     d.text(s, "[ Insert → Video → demo video from Google Drive ]", 2.5, 3.2, 8.3, 1, 28, ACCENT,
            align=PP_ALIGN.CENTER)
 
@@ -261,13 +262,6 @@ def main():
                   "Classes balanced; 2× landmark jitter augmentation",
                   "MLP 78→128→64→6, ReLU, Adam, early stopping; inference is 3 NumPy matmuls (~0.1 ms)",
                   "HaGRID train/test split is by person, so test accuracy = unseen users"], size=20)
-
-    s = d.slide("Backup: how the vocoder works", "", hidden=True)
-    d.bullets(s, ["Carrier: the chord as band-limited sawtooth voices + a little noise (for consonants)",
-                  "Modulator: the microphone",
-                  "16 log-spaced band-pass pairs, 120 Hz – 7 kHz (4th-order Butterworth)",
-                  "Per band: rectify the voice band, low-pass at ~125 Hz → envelope, multiply the chord band",
-                  "Sum bands + 15% dry voice; runs block by block with saved filter state"], size=20)
 
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     d.p.save(a.out)

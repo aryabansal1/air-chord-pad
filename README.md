@@ -9,11 +9,10 @@ and the app plays (or sings) that chord.
 
 Pipeline: `webcam (OpenCV) -> MediaPipe HandLandmarker (21 landmarks) -> MLP classifier -> majority-vote smoothing -> audio engine`.
 
-Audio modes (switch live with keys `1`/`2`/`3`):
+Audio modes (switch live with keys `1`/`2`):
 
-1. **synth** – sawtooth chord pad only.
+1. **synth** – a calm chord pad (detuned saws, low-passed, slow fade in/out).
 2. **mix** – your mic plus the chord pad underneath (the baseline).
-3. **vocoder** – 16-band channel vocoder: your voice's loudness in each band shapes the chord, so the chord "sings" your words.
 
 ## Setup (macOS)
 
@@ -26,19 +25,19 @@ python -m pytest -q tests          # offline checks, no camera needed
 
 The MediaPipe hand model downloads itself to `models/hand_landmarker.task` on first run.
 macOS asks for **Camera** and **Microphone** access for your terminal app the first time; allow both
-(System Settings → Privacy & Security). **Use headphones** in mix/vocoder mode or the speakers feed back
+(System Settings → Privacy & Security). **Use headphones** in mix mode or the speakers feed back
 into the mic.
 
 ## Run
 
 ```bash
-python -m airchord.app                   # vocoder mode, MLP classifier, smoothing on
+python -m airchord.app                   # pad, MLP classifier, smoothing on
 python -m airchord.app --mode mix        # baseline
 python -m airchord.app --classifier rule # midterm finger-count rule
 python -m sounddevice                    # list audio devices; pass --input-device/--output-device
 ```
 
-Keys: `1` synth, `2` mix, `3` vocoder, `c` MLP/rule, `s` smoothing on/off, `r` start/stop recording,
+Keys: `1` pad, `2` pad + mic, `c` MLP/rule, `s` smoothing on/off, `r` start/stop recording,
 `q` quit. Recordings (video + audio merged with ffmpeg if it is installed) and a per-frame timing log go
 to `recordings/`.
 
@@ -64,6 +63,6 @@ palm / stop → 5. HaGRID's train/test split has different people, so the test s
 - `airchord/landmarks.py` – features (normalized landmarks, bend angles, fingertip distances) and the midterm rules
 - `airchord/classifier.py` – MLP inference in plain NumPy (weights in `models/chord_mlp.npz`)
 - `airchord/smoothing.py` – majority-vote smoother with no-hand timeout
-- `airchord/audio.py` – synth, mix, vocoder, `sounddevice` stream
+- `airchord/audio.py` – chord pad, mic mix, `sounddevice` stream
 - `airchord/app.py` – live app
 - `scripts/` – dataset build, training, evaluation, latency benchmark

@@ -6,8 +6,7 @@
   "audio_block_ms": 5.333333333333333,
   "audio_cpu_ms": {
     "synth": 0.06,
-    "mix": 0.06,
-    "vocoder": 0.42
+    "mix": 0.06
   },
   "camera_frame_ms": 33.333333333333336,
   "smoothing_delay_ms": 66.66666666666667,

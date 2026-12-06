@@ -1,4 +1,4 @@
-"""Render the three audio modes offline from a voice WAV and a chord sequence.
+"""Render the audio modes offline from a voice WAV and a chord sequence.
 
 Lets you hear (and put on a slide) what each mode does without a live mic, and checks that the
 engine keeps up: it reports compute time per block against the block period.
