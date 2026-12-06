@@ -34,7 +34,11 @@ class Recorder:
     def __init__(self, engine, fps, size):
         out = ROOT / "recordings"
         out.mkdir(exist_ok=True)
-        self.base = out / time.strftime("airchord_%Y%m%d_%H%M%S")
+        stem, i = time.strftime("airchord_%Y%m%d_%H%M%S"), 1
+        self.base = out / stem
+        while Path(str(self.base) + "_video.mp4").exists():  # two clips in the same second
+            i += 1
+            self.base = out / f"{stem}_{i}"
         self.video = cv2.VideoWriter(str(self.base) + "_video.mp4",
                                      cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
         self.engine = engine
