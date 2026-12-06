@@ -61,6 +61,8 @@ def main():
     idx = np.concatenate([rng.choice(np.where(ytr == c)[0], m, replace=False) for c in range(6)])
     Xtr, ytr = Xtr[idx], ytr[idx]
     sc = StandardScaler().fit(Xtr)
+    # Wrist and middle-MCP coords are fixed by normalization; avoid dividing float noise by ~0.
+    sc.scale_ = np.maximum(sc.scale_, 1e-2)
     Xa = augment(Xtr, rng)
     ya = np.tile(ytr, len(Xa) // len(ytr))
 
