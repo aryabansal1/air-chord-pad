@@ -50,24 +50,24 @@ class Recorder:
         self.video.release()
         real_fps = self.n / max(time.perf_counter() - self.t0, 1e-6)
         v = str(self.base) + "_video.mp4"
-        if self.engine is None or not self.engine.recording:
-            return v
-        audio = np.concatenate(self.engine.recording)
-        self.engine.recording = None
-        wav = str(self.base) + "_audio.wav"
-        with wave.open(wav, "wb") as w:
-            w.setnchannels(1), w.setsampwidth(2), w.setframerate(self.engine.sr)
-            w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
+        # Frames were written at the processing rate, not the camera's nominal fps.
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-r", f"{real_fps:.3f}", "-i", v]
+        wav = None
+        if self.engine is not None and self.engine.recording:
+            audio = np.concatenate(self.engine.recording)
+            self.engine.recording = None
+            wav = str(self.base) + "_audio.wav"
+            with wave.open(wav, "wb") as w:
+                w.setnchannels(1), w.setsampwidth(2), w.setframerate(self.engine.sr)
+                w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
+            cmd += ["-i", wav, "-c:a", "aac", "-shortest"]
         final = str(self.base) + ".mp4"
         try:
-            # Frames were written at the processing rate, not the camera's nominal fps.
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-r", f"{real_fps:.3f}", "-i", v,
-                            "-i", wav, "-c:v",
-                            "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", final],
-                           check=True)
+            subprocess.run(cmd + ["-c:v", "libx264", "-pix_fmt", "yuv420p", final], check=True)
             return final
         except (OSError, subprocess.CalledProcessError):
-            return f"{v} + {wav} (install ffmpeg to merge them)"
+            extra = f" + {wav}" if wav else ""
+            return f"{v}{extra} (install ffmpeg to retime/merge)"
 
 
 def draw(img, pts, raw, conf, chord, info):
