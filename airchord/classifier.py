@@ -32,7 +32,8 @@ class ChordClassifier:
     def proba_features(self, X):
         h = (np.atleast_2d(X) - self.mean) / self.scale
         for i, (W, b) in enumerate(zip(self.W, self.b)):
-            h = h @ W + b
+            with np.errstate(all="ignore"):  # numpy+Accelerate on macOS warns spuriously in matmul
+                h = h @ W + b
             if i < len(self.W) - 1:
                 h = np.maximum(h, 0)
         h = h - h.max(axis=1, keepdims=True)
