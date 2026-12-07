@@ -1,0 +1,6 @@
+data/
+models/hand_landmarker.task
+__pycache__/
+*.pyc
+recordings/
+.pytest_cache/

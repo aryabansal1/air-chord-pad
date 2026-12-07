@@ -1,0 +1,18 @@
+{
+  "machine": "MacBook Pro, Apple Silicon (live run)",
+  "track_ms_median": 3.7,
+  "track_ms_p95": 10.7,
+  "classify_ms_median": 0.15,
+  "audio_block_ms": 5.333333333333333,
+  "audio_cpu_ms": {
+    "synth": 0.06,
+    "mix": 0.06
+  },
+  "camera_frame_ms": 33.333333333333336,
+  "smoothing_delay_ms": 66.66666666666667,
+  "device_latency_ms": {
+    "input": 227.5,
+    "output": 27.3
+  },
+  "chord_path_ms": 136.48333333333335
+}

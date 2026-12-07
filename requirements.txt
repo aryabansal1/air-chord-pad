@@ -1,0 +1,13 @@
+numpy>=1.26
+scipy>=1.11
+opencv-python>=4.9
+mediapipe>=0.10.14
+sounddevice>=0.4.6
+matplotlib>=3.8
+scikit-learn>=1.4
+pytest>=8
+python-pptx>=0.6.23  # scripts/make_slides.py
+# only needed to rebuild the HaGRID landmark dataset
+huggingface_hub>=0.23
+pyarrow>=15
+pillow>=10
